@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planora — Не пытайтесь успеть всё. Выберите главное.</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080810;
+      --bg2: #0c0c1a;
+      --surface: rgba(255,255,255,0.03);
+      --surface2: rgba(255,255,255,0.05);
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.12);
+      --p1: #a78bfa;
+      --p2: #818cf8;
+      --p3: #60a5fa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --text: #f1f5f9;
+      --text2: #cbd5e1;
+      --muted: #64748b;
+      --muted2: #94a3b8;
+      --r: 16px;
+      --r2: 24px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    /* ── Noise texture ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none; opacity: 0.4;
+    }
+
+    /* ── Ambient lights ── */
+    .light {
+      position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
+      filter: blur(100px); opacity: 0.18;
+    }
+    .light-1 { width: 700px; height: 700px; top: -20%; left: -15%; background: radial-gradient(circle, #7c3aed, transparent 70%); }
+    .light-2 { width: 500px; height: 500px; top: 30%; right: -10%; background: radial-gradient(circle, #1d4ed8, transparent 70%); }
+    .light-3 { width: 600px; height: 400px; bottom: -10%; left: 20%; background: radial-gradient(circle, #5b21b6, transparent 70%); }
+
+    /* ── Layout ── */
+    .wrap { position: relative; z-index: 1; }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 1.5rem; }
+    .container--sm { max-width: 700px; margin: 0 auto; padding: 0 1.5rem; }
+    .container--xs { max-width: 560px; margin: 0 auto; padding: 0 1.5rem; }
+
+    section { padding: 6rem 0; }
+    section.tight { padding: 4rem 0; }
+
+    .divider {
+      height: 1px;
+      background: linear-gradient(90deg, transparent 0%, var(--border2) 30%, var(--border2) 70%, transparent 100%);
+    }
+
+    /* ── Typography ── */
+    .label {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.12em;
+      text-transform: uppercase; color: var(--p1);
+      background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2);
+      border-radius: 999px; padding: 0.3rem 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-size: clamp(2.4rem, 6vw, 3.6rem);
+      font-weight: 900; line-height: 1.08; letter-spacing: -0.03em;
+      margin-bottom: 1.25rem;
+    }
+
+    h2 {
+      font-size: clamp(1.55rem, 3.5vw, 2.2rem);
+      font-weight: 800; line-height: 1.18; letter-spacing: -0.022em;
+      margin-bottom: 1rem;
+    }
+
+    h3 {
+      font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+      font-weight: 700; line-height: 1.3; letter-spacing: -0.012em;
+    }
+
+    .grad {
+      background: linear-gradient(100deg, var(--p1) 0%, var(--p2) 45%, var(--p3) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; background-size: 200% auto;
+      animation: shimmer 6s linear infinite;
+    }
+    @keyframes shimmer { to { background-position: 200% center; } }
+
+    .lead {
+      font-size: clamp(0.92rem, 2vw, 1.05rem);
+      color: var(--muted2); line-height: 1.8;
+    }
+
+    .body-text {
+      font-size: 0.95rem; color: var(--muted2); line-height: 1.85;
+    }
+
+    /* ── Buttons ── */
+    .btn-wrap { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+    .btn-wrap--center { justify-content: center; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.85rem 2rem; border-radius: 12px;
+      font-size: 0.95rem; font-weight: 700; letter-spacing: 0.01em;
+      text-decoration: none; border: none; cursor: pointer;
+      transition: transform 0.2s cubic-bezier(.34,1.56,.64,1), box-shadow 0.25s, background 0.25s;
+    }
+    .btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      color: #fff;
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    .btn-primary:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 12px 40px rgba(167,139,250,0.45);
+      animation: none;
+    }
+    @keyframes pulse-glow {
+      0%,100% { box-shadow: 0 4px 20px rgba(167,139,250,0.2); }
+      50%      { box-shadow: 0 4px 30px rgba(129,140,248,0.4); }
+    }
+
+    .btn-ghost {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border2);
+      color: var(--text2);
+    }
+    .btn-ghost:hover {
+      transform: translateY(-2px);
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(167,139,250,0.3);
+      color: var(--text);
+    }
+
+    .micro { font-size: 0.78rem; color: var(--muted); margin-top: 0.85rem; }
+
+    /* ─────────────────────────────────
+       BLOCK 1 — HERO
+    ───────────────────────────────── */
+    .hero { padding: 8rem 0 6rem; text-align: center; }
+
+    .hero-logo {
+      font-size: 1.6rem; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; margin-bottom: 2.75rem;
+      color: var(--text);
+    }
+    .hero-logo span { color: var(--p1); }
+
+    .hero h1 { max-width: 780px; margin: 0 auto 1.25rem; }
+    .hero .lead {
+      max-width: 580px; margin: 0 auto 2.5rem;
+      font-size: clamp(0.9rem, 2vw, 1.05rem);
+      color: var(--muted2);
+    }
+
+    /* ─────────────────────────────────
+       BLOCK 2 — OFFER
+    ───────────────────────────────── */
+    .offer { text-align: center; }
+    .offer h2 { max-width: 680px; margin: 0 auto 1.5rem; }
+    .offer .body-text { max-width: 640px; margin: 0 auto; }
+
+    .offer-highlight {
+      display: inline-block;
+      background: linear-gradient(135deg, rgba(167,139,250,0.1), rgba(96,165,250,0.08));
+      border: 1px solid rgba(167,139,250,0.2);
+      border-radius: var(--r2);
+      padding: 2rem 2.5rem;
+      margin-top: 2.5rem;
+      max-width: 680px;
+      text-align: left;
+    }
+    .offer-highlight p { font-size: 1.05rem; color: var(--text2); line-height: 1.85; }
+    .offer-highlight strong { color: var(--p1); }
+
+    /* ─────────────────────────────────
+       BLOCK 3 — FOR WHOM
+    ───────────────────────────────── */
+    .for-whom h2 { margin-bottom: 2.5rem; }
+
+    .audience-list {
+      display: flex; flex-direction: column; gap: 0.6rem;
+      max-width: 640px;
+    }
+
+    .audience-item {
+      display: flex; align-items: flex-start; gap: 1rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 1.1rem 1.25rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .audience-item:hover { border-color: rgba(167,139,250,0.25); transform: translateX(4px); }
+
+    .audience-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      flex-shrink: 0; margin-top: 7px;
+    }
+
+    .audience-item span { font-size: 0.95rem; color: var(--text2); line-height: 1.6; }
+    .audience-item strong { color: var(--text); }
+
+    /* ─────────────────────────────────
+       BLOCK 4 — PAIN
+    ───────────────────────────────── */
+    .pain-inner {
+      background: linear-gradient(135deg, rgba(124,58,237,0.06), rgba(29,78,216,0.04));
+      border: 1px solid rgba(167,139,250,0.15);
+      border-radius: var(--r2);
+      padding: 3.5rem;
+    }
+    .pain h2 { margin-bottom: 1.5rem; }
+    .pain-statements {
+      display: flex; flex-direction: column; gap: 0.6rem;
+      margin: 1.75rem 0;
+    }
+    .pain-statement {
+      font-size: 1.05rem; font-weight: 600; color: var(--text2);
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .pain-statement:last-child { border-bottom: none; }
+    .pain-answer {
+      margin-top: 0.5rem; padding-top: 1.5rem;
+      border-top: 1px solid rgba(167,139,250,0.15);
+    }
+    .pain-answer p { font-size: 1rem; color: var(--muted2); line-height: 1.8; }
+    .pain-answer strong { color: var(--p1); }
+
+    /* ─────────────────────────────────
+       BLOCK 5 — WHAT IT DOES
+    ───────────────────────────────── */
+    .what-does h2 { margin-bottom: 0.75rem; }
+    .what-does .body-text { margin-bottom: 2.5rem; }
+
+    .output-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+
+    .output-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 1.4rem 1.25rem;
+      display: flex; gap: 1rem; align-items: flex-start;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .output-card:hover { border-color: rgba(167,139,250,0.25); transform: translateY(-3px); }
+
+    .output-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .output-icon svg { width: 18px; height: 18px; }
+
+    .oi-purple { background: rgba(167,139,250,0.12); color: var(--p1); }
+    .oi-blue   { background: rgba(96,165,250,0.12);  color: var(--p3); }
+    .oi-amber  { background: rgba(251,191,36,0.1);   color: var(--amber); }
+    .oi-green  { background: rgba(52,211,153,0.1);   color: var(--green); }
+    .oi-indigo { background: rgba(129,140,248,0.12); color: var(--p2); }
+    .oi-pink   { background: rgba(244,114,182,0.1);  color: #f472b6; }
+
+    .output-card-body h4 { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
+    .output-card-body p  { font-size: 0.82rem; color: var(--muted2); line-height: 1.6; }
+
+    .output-note {
+      margin-top: 2rem; padding: 1.25rem 1.5rem;
+      background: rgba(167,139,250,0.06);
+      border: 1px solid rgba(167,139,250,0.15);
+      border-radius: var(--r);
+      font-size: 0.95rem; color: var(--text2); line-height: 1.7;
+    }
+    .output-note strong { color: var(--p1); }
+
+    /* ─────────────────────────────────
+       BLOCK 6 — BENEFITS
+    ───────────────────────────────── */
+    .benefits h2 { margin-bottom: 2.5rem; }
+
+    .benefits-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .benefit-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r2); padding: 1.75rem;
+      transition: border-color 0.25s, transform 0.25s, box-shadow 0.25s;
+    }
+    .benefit-card:hover {
+      border-color: rgba(167,139,250,0.2);
+      transform: translateY(-4px);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.3);
+    }
+
+    .benefit-num {
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em;
+      color: var(--p1); text-transform: uppercase; margin-bottom: 0.85rem;
+    }
+    .benefit-card h4 { font-size: 1rem; font-weight: 700; margin-bottom: 0.6rem; color: var(--text); }
+    .benefit-card p  { font-size: 0.87rem; color: var(--muted2); line-height: 1.7; }
+
+    /* ─────────────────────────────────
+       BLOCK 7 — HOW IT WORKS
+    ───────────────────────────────── */
+
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem; margin-bottom: 3rem;
+    }
+
+    .step {
+      position: relative; padding: 1.75rem;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r2);
+    }
+
+    .step-num {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; font-weight: 800; color: #fff;
+      margin-bottom: 1.1rem;
+    }
+
+    .step h4 { font-size: 1rem; font-weight: 700; margin-bottom: 0.5rem; }
+    .step p  { font-size: 0.87rem; color: var(--muted2); line-height: 1.7; }
+
+    /* ── Interactive demo ── */
+    .demo-box {
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border2);
+      border-radius: var(--r2); padding: 2rem; margin-top: 2.5rem;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+    }
+
+    .demo-heading {
+      font-size: 0.85rem; font-weight: 700; color: var(--p1);
+      margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;
+    }
+    .demo-heading svg { width: 16px; height: 16px; }
+
+    textarea {
+      width: 100%; min-height: 120px;
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 0.9rem 1rem;
+      color: var(--text); font-family: inherit; font-size: 0.9rem;
+      resize: vertical; outline: none; line-height: 1.65;
+      transition: border-color 0.2s;
+    }
+    textarea::placeholder { color: rgba(100,116,139,0.7); }
+    textarea:focus { border-color: rgba(167,139,250,0.4); }
+
+    .chips {
+      display: flex; flex-wrap: wrap; gap: 0.45rem;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .chip {
+      display: flex; align-items: center; gap: 0.3rem;
+      padding: 0.28rem 0.75rem; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--muted2); cursor: pointer;
+      transition: all 0.18s; user-select: none;
+    }
+    .chip svg { width: 12px; height: 12px; }
+    .chip:hover { border-color: rgba(167,139,250,0.3); color: var(--text); }
+    .chip.on {
+      background: rgba(167,139,250,0.1);
+      border-color: rgba(167,139,250,0.35);
+      color: var(--p1);
+    }
+
+    .demo-btn {
+      width: 100%; padding: 0.85rem;
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      border: none; border-radius: var(--r);
+      color: #fff; font-size: 0.95rem; font-weight: 700;
+      cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    .demo-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(167,139,250,0.4); animation: none; }
+
+    .result-out { display: none; margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px solid var(--border); }
+    .result-out.show { display: block; }
+
+    .r-section { margin-bottom: 1.25rem; }
+    .r-label {
+      font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; margin-bottom: 0.55rem;
+    }
+    .r-label.c1 { color: var(--p1); }
+    .r-label.c2 { color: var(--p3); }
+    .r-label.c3 { color: var(--amber); }
+    .r-label.c4 { color: var(--green); }
+    .r-label.c5 { color: var(--p2); }
+
+    .r-items { display: flex; flex-direction: column; gap: 0.35rem; }
+    .r-item {
+      display: flex; align-items: flex-start; gap: 0.6rem;
+      font-size: 0.87rem; color: var(--text2);
+      background: var(--surface); border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+    }
+    .r-item svg { flex-shrink: 0; margin-top: 2px; width: 14px; height: 14px; }
+
+    .r-plan {
+      font-size: 0.87rem; color: var(--muted2); line-height: 1.8;
+      background: rgba(129,140,248,0.05);
+      border: 1px solid rgba(129,140,248,0.12);
+      border-radius: var(--r); padding: 1rem 1.1rem;
+    }
+
+    /* ─────────────────────────────────
+       BLOCK 8 — EMOTIONAL RESULT
+    ───────────────────────────────── */
+    .emotional { text-align: center; }
+
+    .feel-list {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem;
+      margin: 2.5rem 0;
+    }
+
+    .feel-item {
+      padding: 0.6rem 1.25rem; border-radius: 999px;
+      border: 1px solid rgba(167,139,250,0.2);
+      background: rgba(167,139,250,0.06);
+      font-size: 0.9rem; font-weight: 600; color: var(--p1);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .feel-item:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(167,139,250,0.2); }
+
+    .emotional-tagline {
+      max-width: 520px; margin: 0 auto;
+      font-size: 1.1rem; color: var(--text2); line-height: 1.8;
+      font-style: italic;
+    }
+    .emotional-tagline strong { color: var(--text); font-style: normal; }
+
+    /* ─────────────────────────────────
+       BLOCK 9 — DIFFERENCE
+    ───────────────────────────────── */
+
+
+    .diff-compare {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+      margin-top: 2.5rem;
+    }
+    @media (max-width: 600px) { .diff-compare { grid-template-columns: 1fr; } }
+
+    .diff-col {
+      border-radius: var(--r2); padding: 2rem 1.75rem;
+    }
+    .diff-col--before {
+      background: rgba(100,116,139,0.05);
+      border: 1px solid rgba(100,116,139,0.15);
+    }
+    .diff-col--after {
+      background: linear-gradient(135deg, rgba(167,139,250,0.07), rgba(96,165,250,0.05));
+      border: 1px solid rgba(167,139,250,0.2);
+    }
+
+    .diff-col-label {
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em;
+      text-transform: uppercase; margin-bottom: 1.25rem;
+    }
+    .diff-col--before .diff-col-label { color: var(--muted); }
+    .diff-col--after  .diff-col-label { color: var(--p1); }
+
+    .diff-col p {
+      font-size: 1rem; line-height: 1.75;
+    }
+    .diff-col--before p { color: var(--muted2); }
+    .diff-col--after  p { color: var(--text2); }
+
+    /* ─────────────────────────────────
+       BLOCK 10 — SCENARIOS
+    ───────────────────────────────── */
+
+
+    .scenarios-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem; margin-top: 2.5rem;
+    }
+
+    .scenario {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r); padding: 1.25rem 1.1rem;
+      display: flex; align-items: flex-start; gap: 0.75rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .scenario:hover { border-color: rgba(167,139,250,0.2); transform: translateY(-3px); }
+
+    .scenario-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--p1); flex-shrink: 0; margin-top: 8px;
+    }
+
+    .scenario span { font-size: 0.87rem; color: var(--text2); line-height: 1.6; }
+
+    /* ─────────────────────────────────
+       BLOCK 11 — TESTIMONIALS
+    ───────────────────────────────── */
+
+
+    .reviews {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem; margin-top: 2.5rem;
+    }
+
+    .review {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r2); padding: 1.75rem;
+      transition: border-color 0.25s, transform 0.25s;
+    }
+    .review:hover { border-color: rgba(167,139,250,0.2); transform: translateY(-4px); }
+
+    .review-stars {
+      display: flex; gap: 3px; margin-bottom: 1rem;
+      color: var(--amber);
+    }
+    .review-stars svg { width: 14px; height: 14px; }
+
+    .review-text {
+      font-size: 0.92rem; color: var(--text2);
+      line-height: 1.75; margin-bottom: 1.25rem;
+      font-style: italic;
+    }
+
+    .review-author {
+      font-size: 0.78rem; font-weight: 700; color: var(--muted2);
+      letter-spacing: 0.03em;
+    }
+
+    /* ─────────────────────────────────
+       BLOCK 12 — TRUST
+    ───────────────────────────────── */
+
+
+    .trust-inner {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r2); padding: 3rem 2.5rem; text-align: center;
+    }
+
+    .trust-points {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .trust-point {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.87rem; color: var(--text2);
+    }
+    .trust-point svg { width: 16px; height: 16px; color: var(--green); flex-shrink: 0; }
+
+    /* ─────────────────────────────────
+       BLOCK 13 — FINAL OFFER
+    ───────────────────────────────── */
+    .final-offer { text-align: center; }
+    .final-offer h2 { max-width: 600px; margin: 0 auto 1.25rem; }
+    .final-offer .body-text { max-width: 540px; margin: 0 auto 2.5rem; }
+
+    .final-list {
+      display: flex; flex-direction: column; gap: 0.5rem;
+      max-width: 380px; margin: 0 auto 2.5rem; text-align: left;
+    }
+
+    .final-list-item {
+      display: flex; align-items: center; gap: 0.75rem;
+      font-size: 0.92rem; color: var(--text2);
+    }
+    .final-list-item svg { width: 16px; height: 16px; color: var(--p1); flex-shrink: 0; }
+
+    /* ─────────────────────────────────
+       BLOCK 14 — CTA
+    ───────────────────────────────── */
+    .cta-section { text-align: center; padding: 6rem 0 7rem; }
+
+    .cta-box {
+      background: linear-gradient(135deg, rgba(124,58,237,0.1), rgba(29,78,216,0.07));
+      border: 1px solid rgba(167,139,250,0.2);
+      border-radius: 28px; padding: 4rem 2.5rem;
+      max-width: 640px; margin: 0 auto;
+      position: relative; overflow: hidden;
+    }
+
+    .cta-box::before {
+      content: '';
+      position: absolute; top: -80px; left: 50%; transform: translateX(-50%);
+      width: 400px; height: 200px;
+      background: radial-gradient(ellipse, rgba(167,139,250,0.15), transparent 70%);
+      pointer-events: none;
+    }
+
+    .cta-box h2 { position: relative; z-index: 1; margin-bottom: 0.75rem; }
+    .cta-box .lead { position: relative; z-index: 1; margin-bottom: 2rem; max-width: 480px; margin-left: auto; margin-right: auto; }
+    .cta-box .btn-wrap { position: relative; z-index: 1; }
+
+    .cta-contact {
+      display: block; margin-top: 1.5rem; position: relative; z-index: 1;
+      font-size: 0.78rem; color: var(--muted);
+    }
+    .cta-contact a { color: var(--p2); text-decoration: none; transition: color 0.2s; }
+    .cta-contact a:hover { color: var(--p1); }
+
+    /* ── Footer ── */
+    footer {
+      padding: 2rem 0; text-align: center;
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem; color: rgba(100,116,139,0.4);
+    }
+
+    /* ── Nav ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+      padding: 1.1rem 0;
+      background: rgba(8,8,16,0.7);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .nav-inner {
+      max-width: 960px; margin: 0 auto; padding: 0 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .nav-logo { font-size: 1rem; font-weight: 800; letter-spacing: 0.06em; color: var(--text); }
+    .nav-logo span { color: var(--p1); }
+    .nav-cta {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.5rem 1.1rem; border-radius: 8px;
+      background: linear-gradient(135deg, var(--p1), var(--p2));
+      color: #fff; font-size: 0.82rem; font-weight: 700;
+      text-decoration: none; border: none; cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(167,139,250,0.35); }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      section { padding: 4rem 0; }
+      .hero { padding: 6rem 0 4rem; }
+      .pain-inner { padding: 2rem 1.5rem; }
+      .cta-box { padding: 2.5rem 1.5rem; }
+      .trust-inner { padding: 2rem 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="light light-1"></div>
+<div class="light light-2"></div>
+<div class="light light-3"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="nav-logo">Plan<span>ora</span></div>
+    <a href="#cta" class="nav-cta">
+      <svg viewBox="0 0 24 24" fill="none" width="14" height="14"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Начать
+    </a>
+  </div>
+</nav>
+
+<div class="wrap">
+
+<!-- ══════════════════════════════════
+  BLOCK 1 — HERO
+══════════════════════════════════ -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-logo">Plan<span>ora</span></div>
+
+    <h1>
+      Не пытайтесь успеть всё.<br>
+      <span class="grad">Выберите главное.</span>
+    </h1>
+
+    <p class="lead">
+      Planora помогает разгрузить голову, убрать хаос из дел и собрать реалистичный план дня — без перегруза, давления и бесконечных списков задач.
+    </p>
+
+    <div class="btn-wrap btn-wrap--center">
+      <a href="#how" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Разобрать мой день
+      </a>
+      <a href="#how" class="btn btn-ghost">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M10 8l6 4-6 4V8z" fill="currentColor"/></svg>
+        Посмотреть, как это работает
+      </a>
+    </div>
+
+    <p class="micro">Для занятых людей, у которых слишком много ролей, задач и ответственности.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 2 — OFFER
+══════════════════════════════════ -->
+<section class="offer">
+  <div class="container--sm">
+    <div class="label">
+      <svg viewBox="0 0 24 24" fill="none" width="12" height="12"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      Почему это важно
+    </div>
+
+    <h2>Когда всё важно — трудно понять,<br><span class="grad">с чего начать.</span></h2>
+
+    <p class="body-text">
+      Работа, дом, дети, обучение, встречи, бытовые мелочи, сообщения, дедлайны, обязательства перед другими. В какой-то момент список дел перестаёт помогать — и начинает давить.
+    </p>
+
+    <div class="offer-highlight">
+      <p>
+        <strong>Planora</strong> создана для тех, кто устал держать всё в голове.<br><br>
+        Она помогает быстро выгрузить задачи, увидеть реальную картину дня, выбрать главное и спокойно двигаться по приоритетам — без внутреннего шума и ощущения, что вы снова не справились.
+      </p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 3 — FOR WHOM
+══════════════════════════════════ -->
+<section class="for-whom">
+  <div class="container">
+    <div class="label">Для кого</div>
+    <h2>Planora — для людей, у которых<br><span class="grad">жизнь не помещается в обычный список дел</span></h2>
+
+    <div class="audience-list">
+      <div class="audience-item">
+        <div class="audience-dot"></div>
+        <span>для <strong>мам</strong>, которые совмещают семью, дом, детей и свои задачи</span>
+      </div>
+      <div class="audience-item">
+        <div class="audience-dot"></div>
+        <span>для <strong>экспертов и фрилансеров</strong>, которые живут между клиентами, контентом и личной жизнью</span>
+      </div>
+      <div class="audience-item">
+        <div class="audience-dot"></div>
+        <span>для <strong>предпринимателей</strong>, которым нужно держать в фокусе слишком многое</span>
+      </div>
+      <div class="audience-item">
+        <div class="audience-dot"></div>
+        <span>для тех, кто устал от хаоса, перегруза и постоянного <strong>чувства вины</strong></span>
+      </div>
+      <div class="audience-item">
+        <div class="audience-dot"></div>
+        <span>для всех, кому нужен не просто планировщик, а <strong>ясность внутри дня</strong></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 4 — PAIN
+══════════════════════════════════ -->
+<section class="pain">
+  <div class="container--sm">
+    <div class="pain-inner">
+      <div class="label">Узнаёте себя?</div>
+      <h2>Проблема не в том,<br>что у вас <span class="grad">мало дисциплины</span></h2>
+
+      <div class="pain-statements">
+        <div class="pain-statement">Проблема в том, что на вас слишком много всего.</div>
+        <div class="pain-statement">Вы не ленивы.</div>
+        <div class="pain-statement">Вы не «недостаточно организованны».</div>
+        <div class="pain-statement">Вы просто слишком долго пытались удерживать в голове жизнь, в которой слишком много задач, решений и переключений.</div>
+      </div>
+
+      <div class="pain-answer">
+        <p>
+          <strong>Planora не требует быть идеальным человеком.</strong><br>
+          Она помогает навести порядок в реальной жизни — там, где есть дети, бытовые дела, работа, усталость, форс-мажоры и нехватка времени.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 5 — WHAT IT DOES
+══════════════════════════════════ -->
+<section class="what-does">
+  <div class="container">
+    <div class="label">Что вы получаете</div>
+    <h2>Planora превращает хаос<br>в <span class="grad">понятный маршрут дня.</span></h2>
+    <p class="body-text">Вместо длинного перегруженного списка вы получаете:</p>
+
+    <div class="output-cards">
+      <div class="output-card">
+        <div class="output-icon oi-purple">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>3 главных приоритета</h4>
+          <p>Самые важные задачи на сегодня — без лишнего шума</p>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-icon oi-blue">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>Дела с фиксированным временем</h4>
+          <p>Встречи, звонки, события — всё по расписанию</p>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-icon oi-amber">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 2v4M8 2v4M3 10h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>Задачи на перенос</h4>
+          <p>Что можно отложить без потерь и не тащить сегодня</p>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-icon oi-green">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>Задачи на делегирование</h4>
+          <p>Что стоит поручить другим, а не нести самостоятельно</p>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-icon oi-indigo">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>Реальный план дня</h4>
+          <p>Выполнимый — не идеальный на бумаге, а живой</p>
+        </div>
+      </div>
+      <div class="output-card">
+        <div class="output-icon oi-pink">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" stroke="currentColor" stroke-width="1.8"/></svg>
+        </div>
+        <div class="output-card-body">
+          <h4>Поддержка вместо давления</h4>
+          <p>Короткая рекомендация — без осуждения и жёсткого тона</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="output-note">
+      Это не про «успеть всё».<br>
+      Это про <strong>перестать тонуть в задачах и начать видеть главное.</strong>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 6 — BENEFITS
+══════════════════════════════════ -->
+<section class="benefits">
+  <div class="container">
+    <div class="label">Преимущества</div>
+    <h2>Почему Planora работает<br>лучше <span class="grad">обычного списка дел</span></h2>
+
+    <div class="benefits-grid">
+      <div class="benefit-card">
+        <div class="benefit-num">01</div>
+        <h4>Разгружает голову</h4>
+        <p>Вы больше не держите всё в памяти. Все задачи оказываются перед глазами — в одном понятном пространстве.</p>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-num">02</div>
+        <h4>Помогает выбрать главное</h4>
+        <p>Когда всё кажется срочным, Planora показывает, что действительно важно именно сегодня.</p>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-num">03</div>
+        <h4>Снимает перегруз</h4>
+        <p>Вы видите не только что делать, но и что не нужно тащить на себе прямо сейчас.</p>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-num">04</div>
+        <h4>Собирает реальный план</h4>
+        <p>Не идеальный на бумаге, а такой, который можно прожить в реальности.</p>
+      </div>
+      <div class="benefit-card">
+        <div class="benefit-num">05</div>
+        <h4>Поддерживает, а не давит</h4>
+        <p>Без жёсткого тона, без осуждения, без чувства, что вы всё время «не дотягиваете».</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 7 — HOW IT WORKS
+══════════════════════════════════ -->
+<section class="how" id="how">
+  <div class="container">
+    <div class="label">Как это работает</div>
+    <h2>Три шага<br>к <span class="grad">спокойному дню</span></h2>
+
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Выгрузите всё, что у вас в голове</h4>
+        <p>Запишите все дела: работа, дом, дети, обучение, звонки, встречи, бытовые мелочи и личные задачи.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Получите умную сортировку</h4>
+        <p>Planora помогает определить, что срочно, что важно, что можно перенести, а что вообще не требует вашего внимания сегодня.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>Получите план, который реально выполнить</h4>
+        <p>На выходе — ясная структура дня: главные приоритеты, дела по времени и то, что можно отпустить без чувства вины.</p>
+      </div>
+    </div>
+
+    <!-- DEMO -->
+    <div class="demo-box">
+      <div class="demo-heading">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        Попробуйте прямо сейчас — введите ваши дела
+      </div>
+
+      <textarea id="inp" placeholder="Введите все дела — по одному на строку. Например:&#10;Позвонить клиенту в 11:00&#10;Подготовить предложение&#10;Отвезти ребёнка на тренировку&#10;Купить продукты&#10;Ответить на письма&#10;Оплатить счёт"></textarea>
+
+      <div class="chips">
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 2v2M12 20v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M2 12h2M20 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Срочные
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.8"/><path d="M12 6v6l4 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Точное время
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="2" y="7" width="20" height="14" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M16 3v4M8 3v4M2 11h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Работа
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" stroke="currentColor" stroke-width="1.8"/></svg>
+          Дом
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" stroke="currentColor" stroke-width="1.8"/></svg>
+          Личное
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.8"/></svg>
+          Дети
+        </div>
+        <div class="chip" onclick="toggle(this)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2a10 10 0 100 20A10 10 0 0012 2z" stroke="currentColor" stroke-width="1.8"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          Обучение
+        </div>
+      </div>
+
+      <button class="demo-btn" onclick="run()">✨ Собрать мой план</button>
+
+      <div class="result-out" id="res">
+        <div class="r-section">
+          <div class="r-label c1">🎯 3 главных приоритета на сегодня</div>
+          <div class="r-items" id="r-top"></div>
+        </div>
+        <div class="r-section">
+          <div class="r-label c2">🕐 Дела с фиксированным временем</div>
+          <div class="r-items" id="r-fixed"></div>
+        </div>
+        <div class="r-section">
+          <div class="r-label c3">📅 Можно перенести</div>
+          <div class="r-items" id="r-defer"></div>
+        </div>
+        <div class="r-section">
+          <div class="r-label c4">🤝 Можно делегировать</div>
+          <div class="r-items" id="r-del"></div>
+        </div>
+        <div class="r-section">
+          <div class="r-label c5">✨ Ваш план дня</div>
+          <div class="r-plan" id="r-plan"></div>
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:2rem;">
+      <a href="#cta" class="btn btn-primary">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Собрать мой план
+      </a>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 8 — EMOTIONAL RESULT
+══════════════════════════════════ -->
+<section class="emotional">
+  <div class="container--sm">
+    <div class="label">Результат</div>
+    <h2>Как вы будете себя чувствовать<br><span class="grad">после Planora</span></h2>
+
+    <div class="feel-list">
+      <div class="feel-item">спокойнее</div>
+      <div class="feel-item">собраннее</div>
+      <div class="feel-item">яснее</div>
+      <div class="feel-item">легче</div>
+      <div class="feel-item">увереннее</div>
+      <div class="feel-item">в контроле</div>
+    </div>
+
+    <p class="emotional-tagline">
+      Planora возвращает не только порядок в делах.<br>
+      <strong>Она возвращает ощущение внутреннего контроля.</strong>
+    </p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 9 — DIFFERENCE
+══════════════════════════════════ -->
+<section class="diff">
+  <div class="container">
+    <div class="label">Отличие</div>
+    <h2>Planora — это не<br><span class="grad">ещё один планировщик</span></h2>
+    <p class="body-text" style="max-width:600px">
+      Большинство инструментов просто хранят задачи. Planora помогает <strong style="color:var(--text)">думать яснее</strong>.<br><br>
+      Она не добавляет вам ещё одну систему, которую нужно обслуживать. Она убирает шум, показывает главное и помогает принять реалистичные решения внутри перегруженного дня.
+    </p>
+
+    <div class="diff-compare">
+      <div class="diff-col diff-col--before">
+        <div class="diff-col-label">Без Planora</div>
+        <p>«У меня 27 задач и я не знаю, с чего начать. Всё срочное, всё важное, ни на что нет сил.»</p>
+      </div>
+      <div class="diff-col diff-col--after">
+        <div class="diff-col-label">С Planora</div>
+        <p>«Я понимаю, что сегодня главное, и могу двигаться спокойно.»</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 10 — SCENARIOS
+══════════════════════════════════ -->
+<section class="scenarios">
+  <div class="container">
+    <div class="label">Когда использовать</div>
+    <h2>Когда Planora<br><span class="grad">особенно нужна</span></h2>
+
+    <div class="scenarios-grid">
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>Утром, когда день уже начинается с хаоса</span>
+      </div>
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>В середине недели, когда всё смешалось</span>
+      </div>
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>Перед важным рабочим днём</span>
+      </div>
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>Когда нужно собрать мысли после перегруза</span>
+      </div>
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>Когда вы чувствуете, что не успеваете главное</span>
+      </div>
+      <div class="scenario">
+        <div class="scenario-dot"></div>
+        <span>Когда задач слишком много, а сил на всё уже нет</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 11 — TESTIMONIALS
+══════════════════════════════════ -->
+<section class="testimonials">
+  <div class="container">
+    <div class="label">Отзывы</div>
+    <h2>Что говорят<br><span class="grad">пользователи</span></h2>
+
+    <div class="reviews">
+      <div class="review">
+        <div class="review-stars">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        </div>
+        <p class="review-text">«Впервые за долгое время у меня появилось ощущение, что день можно прожить, а не просто пережить.»</p>
+        <div class="review-author">Мама двоих детей, фрилансер</div>
+      </div>
+      <div class="review">
+        <div class="review-stars">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        </div>
+        <p class="review-text">«Planora не заставляет делать больше. Она помогает понять, что действительно важно.»</p>
+        <div class="review-author">Эксперт, предприниматель</div>
+      </div>
+      <div class="review">
+        <div class="review-stars">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        </div>
+        <p class="review-text">«Мне стало легче уже в тот момент, когда я увидела, что не обязана тащить всё на себе сегодня.»</p>
+        <div class="review-author">Мама, эксперт в найме</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 12 — TRUST
+══════════════════════════════════ -->
+<section class="trust tight">
+  <div class="container">
+    <div class="trust-inner">
+      <div class="label">Доверие</div>
+      <h2>Создано для реальной жизни,<br>а не для <span class="grad">идеальной картинки</span></h2>
+      <p class="body-text" style="max-width:540px; margin:1rem auto 0;">
+        Planora подходит тем, кто живёт в плотном ритме, совмещает несколько ролей и хочет не усложнять себе жизнь новыми системами.
+      </p>
+      <div class="trust-points">
+        <div class="trust-point">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Без перегруженных таблиц
+        </div>
+        <div class="trust-point">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Без сложного входа
+        </div>
+        <div class="trust-point">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Без чувства «нужно правильно планировать»
+        </div>
+        <div class="trust-point">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Только ясность и спокойный порядок
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 13 — FINAL OFFER
+══════════════════════════════════ -->
+<section class="final-offer">
+  <div class="container--xs">
+    <div class="label">Для вас</div>
+    <h2>Если в голове слишком много дел —<br>вам нужна не <span class="grad">ещё одна система</span></h2>
+    <p class="body-text">Возможно, вам нужен инструмент, который поможет:</p>
+
+    <div class="final-list">
+      <div class="final-list-item">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        остановить внутренний шум
+      </div>
+      <div class="final-list-item">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        увидеть реальную картину
+      </div>
+      <div class="final-list-item">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        выбрать главное
+      </div>
+      <div class="final-list-item">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        убрать лишнее
+      </div>
+      <div class="final-list-item">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        прожить день спокойнее
+      </div>
+    </div>
+
+    <p style="font-size:1rem; color:var(--text2); font-weight:600;">Именно для этого создана <span style="color:var(--p1)">Planora</span>.</p>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════
+  BLOCK 14 — CTA
+══════════════════════════════════ -->
+<section class="cta-section" id="cta">
+  <div class="container">
+    <div class="cta-box">
+      <h2>Перестаньте пытаться<br><span class="grad">удержать всё в голове</span></h2>
+      <p class="lead">Соберите свои дела, увидьте главное и получите спокойный план дня, который реально выполнить.</p>
+
+      <div class="btn-wrap btn-wrap--center">
+        <a href="#how" class="btn btn-primary">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Разобрать мой день
+        </a>
+        <a href="#how" class="btn btn-ghost">Начать с главного</a>
+      </div>
+
+      <span class="cta-contact">
+        Меньше хаоса. Больше ясности. Больше главного.<br>
+        <a href="#">{можно указать ваши контакты}</a>
+      </span>
+    </div>
+  </div>
+</section>
+
+</div><!-- .wrap -->
+
+<footer>
+  <div class="container">
+    Planora © 2025 · Не пытайтесь успеть всё. Выберите главное.
+  </div>
+</footer>
+
+<script>
+  function toggle(el) {
+    el.classList.toggle('on');
+    el.style.transform = 'scale(0.94)';
+    setTimeout(() => el.style.transform = '', 140);
+  }
+
+  function run() {
+    const raw = document.getElementById('inp').value.trim();
+    if (!raw) {
+      const ta = document.getElementById('inp');
+      ta.style.borderColor = 'rgba(167,139,250,0.6)';
+      ta.focus();
+      setTimeout(() => ta.style.borderColor = '', 1500);
+      return;
+    }
+
+    const lines = raw.split('\n').map(s => s.trim()).filter(Boolean);
+    const timeRx = /\d{1,2}[:.]\d{2}|\bв\s*\d{1,2}\b/i;
+    const delRx  = /купить|заказать|записать|оплатить|позвонить|забронировать/i;
+
+    const fixed  = lines.filter(l => timeRx.test(l));
+    const canDel = lines.filter(l => !timeRx.test(l) && delRx.test(l));
+    const rest   = lines.filter(l => !fixed.includes(l) && !canDel.includes(l));
+    const top    = rest.slice(0, 3);
+    const defer  = rest.slice(3);
+
+    function fill(arr, id, dot) {
+      const el = document.getElementById(id);
+      if (!arr.length) {
+        el.innerHTML = `<div class="r-item" style="color:var(--muted);font-style:italic">—</div>`;
+        return;
+      }
+      el.innerHTML = arr.map(t => `
+        <div class="r-item">
+          <svg viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="4" fill="${dot}"/>
+          </svg>
+          ${t}
+        </div>`).join('');
+    }
+
+    fill(top,    'r-top',   '#a78bfa');
+    fill(fixed,  'r-fixed', '#60a5fa');
+    fill(defer,  'r-defer', '#fbbf24');
+    fill(canDel, 'r-del',   '#34d399');
+
+    const parts = [];
+    if (fixed.length) parts.push(`<b>По расписанию:</b> ${fixed.join(' · ')}`);
+    if (top.length)   parts.push(`<b>Главное сегодня:</b> ${top.join(' → ')}`);
+    if (defer.length) parts.push(`<b>Можно перенести:</b> ${defer.slice(0,4).join(', ')}${defer.length > 4 ? ` и ещё ${defer.length - 4}` : ''}`);
+    if (canDel.length) parts.push(`<b>Делегировать:</b> ${canDel.join(', ')}`);
+    parts.push(`<span style="color:var(--green)">Вы справитесь. Сосредоточьтесь на главном — остальное может подождать.</span>`);
+
+    document.getElementById('r-plan').innerHTML = parts.join('<br><br>');
+
+    const res = document.getElementById('res');
+    res.classList.add('show');
+    setTimeout(() => res.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
+</script>
+
+</body>
+</html>
